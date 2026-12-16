@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>router9</title>
+<style>
+:root{--bg:#eef1f6;--card:#fff;--ink:#14213d;--line:#c5cddc;--go:#0f7b5f;--bad:#b3261e;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#101827;--card:#182338;--ink:#e8edf7;--line:#34425e;--go:#4fd1a5;--bad:#ff8a80;color-scheme:dark}}
+body{margin:0 auto;max-width:760px;padding:20px;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-width:0}
+button{cursor:pointer}
+form{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--card);border-left:3px solid var(--go);border-radius:6px;padding:10px;margin:8px 0;overflow-wrap:anywhere}
+.row span{flex:1;min-width:180px}
+#msg{color:var(--bad)}#newkey{color:var(--go);overflow-wrap:anywhere}
+</style>
+<h1>router9</h1>
+<form id="login">
+  <input id="pw" type="password" placeholder="ADMIN_PASSWORD" required>
+  <button>Masuk</button>
+</form>
+<p id="msg" role="status"></p>
+<main hidden>
+  <p id="sum"></p>
+  <h2>Provider</h2>
+  <div id="providers"></div>
+  <form data-res="providers">
+    <input name="name" placeholder="Nama, mis. groq" required>
+    <input name="base_url" type="url" placeholder="Base URL, mis. .../v1" required>
+    <input name="api_key" type="password" placeholder="API key" required>
+    <button>Tambah provider</button>
+  </form>
+  <h2>Urutan fallback</h2>
+  <div id="routes"></div>
+  <form data-res="routes">
+    <input name="alias" placeholder="Alias, mis. auto" required>
+    <select name="provider_id" aria-label="Provider" required></select>
+    <input name="upstream_model" placeholder="ID model di provider" required>
+    <button>Tambah ke urutan</button>
+  </form>
+  <h2>API key aplikasi</h2>
+  <p id="newkey"></p>
+  <div id="keys"></div>
+  <form data-res="keys">
+    <input name="name" placeholder="Nama key, mis. laptop" required>
+    <button>Buat key</button>
+  </form>
+  <h2>Request terakhir</h2>
+  <button id="refresh">Muat ulang</button>
+  <div id="logs"></div>
+</main>
+<script>
+const API = "https://pfmhoxotwxzdryjykbmk.supabase.co/functions/v1/router/admin/api/";
+const $ = s => document.querySelector(s);
+$("#pw").value = sessionStorage.pw || "";
+
+async function api(path, method = "GET", body) {
+  const res = await fetch(API + path, {
+    method,
+    headers: { "x-admin-password": $("#pw").value, "content-type": "application/json" },
+    body: body && JSON.stringify(body)
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error?.message || "HTTP " + res.status);
+  return data;
+}
+async function run(fn) {
+  $("#msg").textContent = "";
+  try { await fn(); } catch (e) { $("#msg").textContent = "Gagal: " + e.message; }
+}
+function row(text, actions = []) {
+  const div = document.createElement("div"), span = document.createElement("span");
+  div.className = "row"; span.textContent = text; div.append(span);
+  for (const [label, path, method, body] of actions) {
+    const b = document.createElement("button");
+    b.textContent = label;
+    b.onclick = () => {
+      if (label === "Hapus" && b.textContent === "Hapus") return b.textContent = "Yakin hapus?";
+      run(async () => { await api(path, method, body); await load(); });
+    };
+    div.append(b);
+  }
+  return div;
+}
+function fill(id, rows, empty) {
+  $(id).replaceChildren(...(rows.length ? rows : [row(empty)]));
+}
+async function load() {
+  const s = await api("state");
+  $("main").hidden = false;
+  sessionStorage.pw = $("#pw").value;
+  const names = Object.fromEntries(s.providers.map(p => [p.id, p.name]));
+  $("#sum").textContent = `24 jam terakhir: ${s.summary.total} request, ${s.summary.ok} berhasil, ${s.summary.fallback} pakai fallback.`;
+  fill("#providers", s.providers.map(p => row(`${p.name} (${p.api_key})${p.enabled ? "" : ", nonaktif"}`, [
+    [p.enabled ? "Matikan" : "Nyalakan", "providers/" + p.id, "PATCH", { enabled: !p.enabled }],
+    ["Hapus", "providers/" + p.id, "DELETE"]
+  ])), "Belum ada provider. Tambahkan di bawah.");
+  fill("#routes", s.routes.map(r => row(`${r.alias}: ${names[r.provider_id]}, ${r.upstream_model}`, [
+    ["Naik", `routes/${r.id}/move`, "POST", { dir: "up" }],
+    ["Turun", `routes/${r.id}/move`, "POST", { dir: "down" }],
+    ["Hapus", "routes/" + r.id, "DELETE"]
+  ])), "Belum ada urutan. Tambahkan provider dulu, lalu buat alias.");
+  $("select").replaceChildren(...s.providers.map(p => new Option(p.name, p.id)));
+  fill("#keys", s.keys.map(k => row(`${k.name}${k.enabled ? "" : ", nonaktif"}`, [
+    [k.enabled ? "Matikan" : "Nyalakan", "keys/" + k.id, "PATCH", { enabled: !k.enabled }],
+    ["Hapus", "keys/" + k.id, "DELETE"]
+  ])), "Belum ada key.");
+  fill("#logs", s.logs.map(l => row(`${new Date(l.created_at).toLocaleString("id-ID")}: ${l.alias} lewat ${l.provider || "(semua gagal)"}, status ${l.status}, ${l.latency_ms} ms`)), "Belum ada request.");
+}
+$("#login").onsubmit = e => { e.preventDefault(); run(load); };
+$("#refresh").onclick = () => run(load);
+document.querySelectorAll("form[data-res]").forEach(f => f.onsubmit = e => {
+  e.preventDefault();
+  run(async () => {
+    const data = Object.fromEntries(new FormData(f));
+    if (data.provider_id) data.provider_id = Number(data.provider_id);
+    const out = await api(f.dataset.res, "POST", data);
+    if (out.key) $("#newkey").textContent = "Salin sekarang, hanya tampil sekali: " + out.key;
+    f.reset(); await load();
+  });
+});
+</script>
+</html>
