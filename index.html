@@ -57,6 +57,10 @@ form.card button{justify-self:start;align-self:center}
 p[role=status]:empty{display:none}
 p[role=status]{color:var(--brand);margin-bottom:12px}
 @media(max-width:720px){#dash{align-content:start}#menu{border-bottom:1px solid var(--line);padding:8px}#view{padding:18px 16px 40px}}
+.bubble{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);margin:0 40px 8px 0}
+.bubble.me{margin:0 0 8px 40px;border-color:var(--brand)}
+textarea{font:inherit;width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);resize:vertical}
+#chat{grid-template-columns:1fr}
 </style>
 </head>
 <body>
@@ -89,7 +93,21 @@ const inp=(n,ph,type='text')=>`<input name="${n}" type="${type}" placeholder="${
 const toggle=(res,x)=>btn(x.enabled?'Matikan':'Nyalakan',res+'/'+x.id,'PATCH',{enabled:!x.enabled})+' '+btn('Hapus',res+'/'+x.id,'DELETE');
 const none=t=>card('Belum tersedia',t+' belum ada di router Supabase ini.');
 const logs=()=>S.logs.map(l=>item(`${l.alias} lewat ${l.provider||'(semua gagal)'}`,`${new Date(l.created_at).toLocaleString('id-ID')}, status ${l.status}, ${l.latency_ms} ms, token ${l.prompt_tokens??'-'} / ${l.completion_tokens??'-'}`)).join('')||card('Belum ada request','Request muncul setelah aplikasi memakai router.');
+let chat=[],key=sessionStorage.key||'',busy=false;
+const chatPage=()=>{const a=[...new Set(S.routes.map(r=>r.alias))];
+ if(!a.length)return card('Belum bisa chat','Tambahkan provider, lalu buat alias di menu Combo.');
+ return chat.map(m=>`<div class="bubble ${m.role=='user'?'me':''}">${esc(m.content)}</div>`).join('')+(busy?'<p>AI sedang menjawab...</p>':'')+
+ `<form class="card" id="chat"><input name="key" type="password" placeholder="API key aplikasi (sk-router-...)" aria-label="API key aplikasi" value="${esc(key)}" required><select name="model" aria-label="Alias">${a.map(x=>`<option>${esc(x)}</option>`).join('')}</select><textarea name="text" rows="3" placeholder="Tulis pesan" aria-label="Pesan" required></textarea><button class="p" ${busy?'disabled':''}>Kirim</button></form>`+(chat.length?'<button id="clear">Hapus obrolan</button>':'')};
+async function send(d){
+ if(busy)return;key=d.key.trim();sessionStorage.key=key;busy=true;msg='';chat.push({role:'user',content:d.text});draw();
+ try{const r=await fetch(ROOT+'/v1/chat/completions',{method:'POST',headers:{authorization:'Bearer '+key,'content-type':'application/json'},body:JSON.stringify({model:d.model,messages:chat})});
+  const o=await r.json();const t=o.choices?.[0]?.message?.content;
+  if(!r.ok||!t)throw new Error(o.error?.message||o[0]?.error?.message||'HTTP '+r.status);
+  chat.push({role:'assistant',content:t})}
+ catch(e){chat.pop();msg='Gagal: '+e.message}
+ busy=false;draw()}
 const pages={
+'Chat':chatPage,
 'Endpoint & Key':()=>`<div class="card"><b>API endpoint</b><pre id="url">${ROOT}/v1</pre><button class="p" id="copy">Copy</button></div>`+(newKey?card('Salin sekarang, hanya tampil sekali',esc(newKey)):'')+S.keys.map(k=>item(k.name,k.enabled?'Aktif':'Nonaktif',toggle('keys',k))).join('')+form('keys',inp('name','Nama key'),'Buat API key'),
 'Providers':()=>S.providers.map(p=>item(p.name,`${p.base_url} (${p.api_key})`,toggle('providers',p))).join('')+form('providers',inp('name','Nama, mis. groq')+inp('base_url','Base URL, mis. .../v1','url')+inp('api_key','API key','password'),'Tambah provider'),
 'Combo':()=>S.routes.map(r=>item(r.alias,`${S.providers.find(p=>p.id===r.provider_id)?.name}, ${r.upstream_model}`,btn('Naik',`routes/${r.id}/move`,'POST',{dir:'up'})+' '+btn('Turun',`routes/${r.id}/move`,'POST',{dir:'down'})+' '+btn('Hapus','routes/'+r.id,'DELETE'))).join('')+form('routes',inp('alias','Alias, mis. auto')+`<select name="provider_id" aria-label="Provider" required>${S.providers.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>`+inp('upstream_model','ID model di provider'),'Tambah ke urutan fallback'),
@@ -110,6 +128,7 @@ function draw(){
 function show(d){$('home').style.display=d?'none':'';$('dash').style.display=d?'grid':'none';
  [['bHome',!d],['bDash',d]].forEach(([i,a])=>a?$(i).setAttribute('aria-current','page'):$(i).removeAttribute('aria-current'))}
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,data=Object.fromEntries(new FormData(f));
+ if(f.id=='chat')return send(data);
  if(f.id=='login'){pw=data.pw;return run(load)}
  if(data.provider_id)data.provider_id=Number(data.provider_id);
  run(async()=>{const o=await api(f.dataset.res,'POST',data);if(o.key)newKey=o.key;await load()})});
@@ -118,7 +137,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(b.id=='bDash')show(true);
  if(b.id=='theme')document.documentElement.classList.toggle('light');
  if(b.id=='reload')run(load);
- if(b.id=='out'){sessionStorage.clear();pw='';S=null;newKey='';draw()}
+ if(b.id=='clear'){chat=[];draw()}
+ if(b.id=='out'){sessionStorage.clear();pw='';S=null;newKey='';chat=[];key='';draw()}
  if(b.id=='copy')navigator.clipboard.writeText($('url').textContent).then(()=>b.textContent='Copied',()=>b.textContent='Salin manual');
  if(b.dataset.m){cur=b.dataset.m;msg='';draw()}
  if(b.dataset.api){if(b.dataset.method=='DELETE'&&b.textContent=='Hapus')return b.textContent='Yakin hapus?';
