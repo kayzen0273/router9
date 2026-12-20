@@ -6,90 +6,30 @@
 <title>Chromr</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { height: 100%; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: #0f1115; color: #e8eaed;
-    display: flex; flex-direction: column;
-    height: 100vh;
-  }
-  .brand {
-    font-size: 13px; font-weight: 700; color: #6ea8fe;
-    padding: 8px 12px; background: #181b22;
-    border-bottom: 1px solid #23262f;
-    letter-spacing: 0.02em;
-  }
-  .bar {
-    display: flex; gap: 6px; padding: 8px;
-    background: #181b22; border-bottom: 1px solid #23262f;
-  }
-  .bar input {
-    flex: 1; padding: 10px 12px; border-radius: 10px;
-    border: 1px solid #2a2e38; background: #0f1115;
-    color: #e8eaed; font-size: 14px; outline: none;
-  }
-  .bar input:focus { border-color: #6ea8fe; }
-  .bar button {
-    padding: 10px 14px; border-radius: 10px; border: none;
-    background: #6ea8fe; color: #0b0d12; font-weight: 700;
-    font-size: 13px; cursor: pointer;
-  }
-  .status {
-    font-size: 11px; color: #9aa0a6;
-    padding: 4px 12px; background: #181b22;
-    display: flex; justify-content: space-between;
-  }
-  .screen {
-    flex: 1; overflow: auto; background: #000;
-    display: flex; align-items: center; justify-content: center;
-  }
-  .screen img {
-    max-width: 100%; max-height: 100%; display: block;
-    cursor: crosshair;
-  }
-  .screen .placeholder {
-    color: #444; font-size: 14px; text-align: center; padding: 20px;
-  }
-  .controls {
-    display: flex; gap: 6px; padding: 8px;
-    background: #181b22; border-top: 1px solid #23262f;
-    flex-wrap: wrap;
-    padding-bottom: calc(8px + env(safe-area-inset-bottom));
-  }
-  .controls input {
-    flex: 1; min-width: 120px; padding: 10px 12px;
-    border-radius: 10px; border: 1px solid #2a2e38;
-    background: #0f1115; color: #e8eaed; font-size: 14px; outline: none;
-  }
-  .controls input:focus { border-color: #6ea8fe; }
-  .controls button {
-    padding: 10px 14px; border-radius: 10px; border: none;
-    background: #2a2e38; color: #e8eaed;
-    font-size: 13px; font-weight: 600; cursor: pointer;
-  }
-  .controls button:active { background: #3a3e48; }
+  html, body { height: 100%; background: #0f1115; color: #e8eaed; font-family: sans-serif; }
+  body { display: flex; flex-direction: column; height: 100vh; }
+  .brand { padding: 8px 12px; background: #181b22; color: #6ea8fe; font-weight: 700; font-size: 13px; border-bottom: 1px solid #23262f; }
+  .status { padding: 4px 12px; background: #181b22; color: #9aa0a6; font-size: 11px; display: flex; justify-content: space-between; }
+  .screen { flex: 1; background: #000; display: flex; align-items: center; justify-content: center; overflow: auto; }
+  .screen img { max-width: 100%; max-height: 100%; display: block; cursor: crosshair; }
+  .ph { color: #555; font-size: 14px; padding: 20px; text-align: center; }
+  .controls { display: flex; gap: 6px; padding: 8px; background: #181b22; border-top: 1px solid #23262f; flex-wrap: wrap; }
+  .controls input { flex: 1; min-width: 120px; padding: 10px; border-radius: 10px; border: 1px solid #2a2e38; background: #0f1115; color: #e8eaed; font-size: 14px; }
+  .controls button { padding: 10px 14px; border-radius: 10px; border: none; background: #2a2e38; color: #e8eaed; font-size: 13px; font-weight: 600; }
 </style>
 </head>
 <body>
   <div class="brand">Chromr</div>
-
-  <div class="bar">
-    <input id="url" placeholder="https://..." value="https://example.com">
-    <button id="go">Buka</button>
-  </div>
-
   <div class="status">
-    <span id="conn">menghubungkan...</span>
+    <span id="conn">boot...</span>
     <span id="frames">frame: 0</span>
   </div>
-
   <div class="screen">
-    <img id="frame" alt="layar chrome" style="display:none">
-    <div class="placeholder" id="ph">tunggu frame dari Chrome PC...</div>
+    <img id="frame" style="display:none">
+    <div class="ph" id="ph">menunggu layar Chrome dari PC...</div>
   </div>
-
   <div class="controls">
-    <input id="text" placeholder="ketik teks...">
+    <input id="text" placeholder="ketik teks ke Chrome...">
     <button id="sendType">Ketik</button>
     <button id="scrollUp">↑</button>
     <button id="scrollDown">↓</button>
@@ -97,65 +37,76 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const SUPABASE_URL = "https://ssmbjgffijxaawvofakz.supabase.co";
-const SUPABASE_KEY = "sb_publishable_H2yjchoqjJ9FvBMenM3J7g_EdDQo8eg";
-const SESSION = "room-1";
+(function () {
+  var URL = "https://ssmbjgffijxaawvofakz.supabase.co";
+  var KEY = "sb_publishable_H2yjchoqjJ9FvBMenM3J7g_EdDQo8eg";
+  var SESSION = "room-1";
 
-const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-const connEl = document.getElementById("conn");
-const framesEl = document.getElementById("frames");
-const frameEl = document.getElementById("frame");
-const phEl = document.getElementById("ph");
+  var connEl = document.getElementById("conn");
+  var framesEl = document.getElementById("frames");
+  var frameEl = document.getElementById("frame");
+  var phEl = document.getElementById("ph");
 
-let frameCount = 0;
+  var frameCount = 0;
+  var channel = null;
 
-const channel = supabase.channel(`chromr:${SESSION}`, {
-  config: { broadcast: { self: false } }
-});
+  function boot() {
+    try {
+      if (!window.supabase || !window.supabase.createClient) {
+        connEl.textContent = "sdk belum load";
+        return setTimeout(boot, 300);
+      }
 
-channel
-  .on("broadcast", { event: "frame" }, (payload) => {
-    const data = payload.payload?.data;
-    if (!data) return;
-    frameEl.src = data;
-    frameEl.style.display = "block";
-    phEl.style.display = "none";
-    frameCount++;
-    framesEl.textContent = "frame: " + frameCount;
-  })
-  .subscribe((status) => {
-    connEl.textContent = status === "SUBSCRIBED" ? "terhubung" : status.toLowerCase();
-  });
+      var sb = window.supabase.createClient(URL, KEY);
+      channel = sb.channel("chromr:" + SESSION, {
+        config: { broadcast: { self: false } }
+      });
 
-function sendCommand(cmd) {
-  channel.send({
-    type: "broadcast",
-    event: "command",
-    payload: cmd
-  });
-}
+      channel
+        .on("broadcast", { event: "frame" }, function (payload) {
+          var data = payload && payload.payload && payload.payload.data;
+          if (!data) return;
+          frameEl.src = data;
+          frameEl.style.display = "block";
+          phEl.style.display = "none";
+          frameCount++;
+          framesEl.textContent = "frame: " + frameCount;
+        })
+        .subscribe(function (status, err) {
+          console.log("chromr status:", status, err);
+          connEl.textContent = status === "SUBSCRIBED" ? "terhubung" : status.toLowerCase();
+        });
 
-document.getElementById("go").onclick = () => {
-  sendCommand({ type: "navigate", url: document.getElementById("url").value });
-};
+      document.getElementById("sendType").onclick = function () {
+        var t = document.getElementById("text").value;
+        if (t) {
+          channel.send({ type: "broadcast", event: "command", payload: { type: "type", text: t } });
+          document.getElementById("text").value = "";
+        }
+      };
 
-document.getElementById("sendType").onclick = () => {
-  const t = document.getElementById("text").value;
-  if (t) {
-    sendCommand({ type: "type", text: t });
-    document.getElementById("text").value = "";
+      document.getElementById("scrollDown").onclick = function () {
+        channel.send({ type: "broadcast", event: "command", payload: { type: "scroll", dy: 400 } });
+      };
+
+      document.getElementById("scrollUp").onclick = function () {
+        channel.send({ type: "broadcast", event: "command", payload: { type: "scroll", dy: -400 } });
+      };
+
+      frameEl.onclick = function (e) {
+        var rect = frameEl.getBoundingClientRect();
+        var x = Math.round(((e.clientX - rect.left) / rect.width) * frameEl.naturalWidth);
+        var y = Math.round(((e.clientY - rect.top) / rect.height) * frameEl.naturalHeight);
+        channel.send({ type: "broadcast", event: "command", payload: { type: "click", x: x, y: y } });
+      };
+    } catch (e) {
+      connEl.textContent = "error: " + e.message;
+      console.error(e);
+    }
   }
-};
 
-document.getElementById("scrollDown").onclick = () => sendCommand({ type: "scroll", dy: 400 });
-document.getElementById("scrollUp").onclick = () => sendCommand({ type: "scroll", dy: -400 });
-
-frameEl.onclick = (e) => {
-  const rect = frameEl.getBoundingClientRect();
-  const x = Math.round(((e.clientX - rect.left) / rect.width) * frameEl.naturalWidth);
-  const y = Math.round(((e.clientY - rect.top) / rect.height) * frameEl.naturalHeight);
-  sendCommand({ type: "click", x, y });
-};
+  boot();
+})();
 </script>
 </body>
 </html>
