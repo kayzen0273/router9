@@ -2,111 +2,350 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Chromr</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>System Chrome</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { height: 100%; background: #0f1115; color: #e8eaed; font-family: sans-serif; }
-  body { display: flex; flex-direction: column; height: 100vh; }
-  .brand { padding: 8px 12px; background: #181b22; color: #6ea8fe; font-weight: 700; font-size: 13px; border-bottom: 1px solid #23262f; }
-  .status { padding: 4px 12px; background: #181b22; color: #9aa0a6; font-size: 11px; display: flex; justify-content: space-between; }
-  .screen { flex: 1; background: #000; display: flex; align-items: center; justify-content: center; overflow: auto; }
-  .screen img { max-width: 100%; max-height: 100%; display: block; cursor: crosshair; }
-  .ph { color: #555; font-size: 14px; padding: 20px; text-align: center; }
-  .controls { display: flex; gap: 6px; padding: 8px; background: #181b22; border-top: 1px solid #23262f; flex-wrap: wrap; }
-  .controls input { flex: 1; min-width: 120px; padding: 10px; border-radius: 10px; border: 1px solid #2a2e38; background: #0f1115; color: #e8eaed; font-size: 14px; }
-  .controls button { padding: 10px 14px; border-radius: 10px; border: none; background: #2a2e38; color: #e8eaed; font-size: 13px; font-weight: 600; }
+  html, body { height: 100%; background: #0b0d12; color: #e8eaed;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overscroll-behavior: none; }
+  .app { display: flex; flex-direction: column; height: 100vh; }
+
+  /* tab strip */
+  .tabrow {
+    display: flex; align-items: stretch; gap: 4px; padding: 6px 6px 0;
+    background: #0b0d12; border-bottom: 1px solid #232838;
+  }
+  .tabs {
+    display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none;
+    flex: 1; scroll-behavior: smooth;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    flex: 0 0 auto; display: flex; align-items: center; gap: 6px;
+    max-width: 140px; padding: 7px 9px; border-radius: 8px 8px 0 0;
+    background: #151821; color: #8b93a1; font-size: 12px;
+    border: 1px solid #232838; border-bottom: none; cursor: pointer;
+    white-space: nowrap;
+  }
+  .tab.active { background: #1e2433; color: #e8eaed; font-weight: 600; border-color: #2f3548; }
+  .tab img { width: 14px; height: 14px; flex-shrink: 0; border-radius: 3px; }
+  .tab .t-title { overflow: hidden; text-overflow: ellipsis; }
+  .tab .t-x {
+    margin-left: 2px; color: #6b7280; font-size: 14px; line-height: 1;
+    padding: 0 2px; border-radius: 4px;
+  }
+  .tab .t-x:hover { background: #2a3142; color: #f87171; }
+
+  .tab-actions {
+    display: flex; align-items: center; gap: 4px; flex-shrink: 0;
+    padding-bottom: 4px;
+  }
+  .tab-btn {
+    padding: 6px 10px; border-radius: 8px; border: 1px solid #232838;
+    background: #151821; color: #e8eaed; font-size: 12px; font-weight: 700;
+    cursor: pointer; white-space: nowrap;
+  }
+  .tab-btn.plus { color: #6ea8fe; font-size: 16px; padding: 4px 10px; }
+  .tab-btn.tabs-menu { color: #c7cdd8; }
+
+  /* address bar */
+  .bar { display: flex; gap: 6px; padding: 8px; background: #1e2433;
+    border-bottom: 1px solid #232838; align-items: center; }
+  .bar input { flex: 1; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid #232838; background: #0b0d12; color: #e8eaed;
+    font-size: 13px; outline: none; }
+  .bar button { padding: 8px 12px; border-radius: 8px; border: 1px solid #232838;
+    background: #151821; color: #e8eaed; font-size: 12px; font-weight: 600; cursor: pointer; }
+
+  .stage { flex: 1; position: relative; overflow: hidden; background: #000;
+    display: flex; align-items: center; justify-content: center; }
+  #screen { max-width: 100%; max-height: 100%; width: auto; height: auto;
+    user-select: none; -webkit-user-drag: none; touch-action: none; }
+  .status { position: absolute; left: 8px; bottom: 8px; font-size: 11px;
+    color: #8b93a1; background: rgba(0,0,0,0.6); padding: 4px 8px; border-radius: 6px; }
+
+  .keys { display: flex; gap: 6px; padding: 8px; background: #151821;
+    border-top: 1px solid #232838; flex-wrap: wrap; }
+  .keys input { flex: 1; min-width: 120px; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid #232838; background: #0b0d12; color: #e8eaed; font-size: 13px; }
+  .keys button { padding: 8px 12px; border-radius: 8px; border: 1px solid #232838;
+    background: #1e2433; color: #e8eaed; font-size: 12px; font-weight: 600; }
+
+  /* modal daftar tab */
+  .tab-modal {
+    position: fixed; inset: 0; z-index: 9999; display: none;
+    background: rgba(0,0,0,0.7);
+  }
+  .tab-modal.open { display: flex; align-items: flex-end; }
+  .tab-sheet {
+    width: 100%; max-height: 70vh; overflow-y: auto;
+    background: #151821; border-radius: 18px 18px 0 0;
+    border: 1px solid #232838; padding: 12px 12px 24px;
+  }
+  .tab-sheet-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 10px;
+  }
+  .tab-sheet-head b { font-size: 14px; }
+  .tab-sheet-head button {
+    padding: 6px 10px; border-radius: 8px; border: 1px solid #232838;
+    background: #0b0d12; color: #e8eaed; font-size: 12px; cursor: pointer;
+  }
+  .tab-item {
+    display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+    border-radius: 10px; border: 1px solid #232838; background: #0b0d12;
+    margin-bottom: 8px; cursor: pointer;
+  }
+  .tab-item.active { border-color: #6ea8fe; background: #162033; }
+  .tab-item img { width: 18px; height: 18px; border-radius: 4px; flex-shrink: 0; }
+  .tab-item .ti-body { flex: 1; min-width: 0; }
+  .tab-item .ti-title { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tab-item .ti-url { font-size: 11px; color: #8b93a1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tab-item .ti-x {
+    padding: 4px 8px; border-radius: 6px; border: 1px solid #232838;
+    background: #151821; color: #f87171; font-size: 12px; cursor: pointer;
+  }
 </style>
 </head>
 <body>
-  <div class="brand">Chromr</div>
-  <div class="status">
-    <span id="conn">boot...</span>
-    <span id="frames">frame: 0</span>
-  </div>
-  <div class="screen">
-    <img id="frame" style="display:none">
-    <div class="ph" id="ph">menunggu layar Chrome dari PC...</div>
-  </div>
-  <div class="controls">
-    <input id="text" placeholder="ketik teks ke Chrome...">
-    <button id="sendType">Ketik</button>
-    <button id="scrollUp">↑</button>
-    <button id="scrollDown">↓</button>
+<div class="app">
+
+  <div class="tabrow">
+    <div class="tabs" id="tabs"></div>
+    <div class="tab-actions">
+      <button class="tab-btn tabs-menu" id="btnTabs">Tabs ▾</button>
+      <button class="tab-btn plus" id="btnNewTab">+</button>
+    </div>
   </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <div class="bar">
+    <button id="back">←</button>
+    <button id="forward">→</button>
+    <input id="url" placeholder="https://...">
+    <button id="go">Go</button>
+    <button id="refresh">⟳</button>
+  </div>
+
+  <div class="stage">
+    <img id="screen" alt="remote screen" draggable="false">
+    <div class="status" id="status">menunggu frame...</div>
+  </div>
+
+  <div class="keys">
+    <input id="text" placeholder="ketik teks di sini...">
+    <button id="sendText">Kirim</button>
+    <button id="enter">Enter</button>
+    <button id="esc">Esc</button>
+  </div>
+</div>
+
+<!-- modal daftar tab -->
+<div class="tab-modal" id="tabModal">
+  <div class="tab-sheet">
+    <div class="tab-sheet-head">
+      <b id="tabCount">Daftar Tab</b>
+      <button id="btnCloseTabs">Tutup</button>
+    </div>
+    <div id="tabList"></div>
+  </div>
+</div>
+
 <script>
-(function () {
-  var URL = "https://ssmbjgffijxaawvofakz.supabase.co";
-  var KEY = "sb_publishable_H2yjchoqjJ9FvBMenM3J7g_EdDQo8eg";
-  var SESSION = "room-1";
-
-  var connEl = document.getElementById("conn");
-  var framesEl = document.getElementById("frames");
-  var frameEl = document.getElementById("frame");
-  var phEl = document.getElementById("ph");
-
-  var frameCount = 0;
-  var channel = null;
-
-  function boot() {
-    try {
-      if (!window.supabase || !window.supabase.createClient) {
-        connEl.textContent = "sdk belum load";
-        return setTimeout(boot, 300);
-      }
-
-      var sb = window.supabase.createClient(URL, KEY);
-      channel = sb.channel("chromr:" + SESSION, {
-        config: { broadcast: { self: false } }
-      });
-
-      channel
-        .on("broadcast", { event: "frame" }, function (payload) {
-          var data = payload && payload.payload && payload.payload.data;
-          if (!data) return;
-          frameEl.src = data;
-          frameEl.style.display = "block";
-          phEl.style.display = "none";
-          frameCount++;
-          framesEl.textContent = "frame: " + frameCount;
-        })
-        .subscribe(function (status, err) {
-          console.log("chromr status:", status, err);
-          connEl.textContent = status === "SUBSCRIBED" ? "terhubung" : status.toLowerCase();
-        });
-
-      document.getElementById("sendType").onclick = function () {
-        var t = document.getElementById("text").value;
-        if (t) {
-          channel.send({ type: "broadcast", event: "command", payload: { type: "type", text: t } });
-          document.getElementById("text").value = "";
-        }
-      };
-
-      document.getElementById("scrollDown").onclick = function () {
-        channel.send({ type: "broadcast", event: "command", payload: { type: "scroll", dy: 400 } });
-      };
-
-      document.getElementById("scrollUp").onclick = function () {
-        channel.send({ type: "broadcast", event: "command", payload: { type: "scroll", dy: -400 } });
-      };
-
-      frameEl.onclick = function (e) {
-        var rect = frameEl.getBoundingClientRect();
-        var x = Math.round(((e.clientX - rect.left) / rect.width) * frameEl.naturalWidth);
-        var y = Math.round(((e.clientY - rect.top) / rect.height) * frameEl.naturalHeight);
-        channel.send({ type: "broadcast", event: "command", payload: { type: "click", x: x, y: y } });
-      };
-    } catch (e) {
-      connEl.textContent = "error: " + e.message;
-      console.error(e);
-    }
+class MiniRealtime {
+  constructor(opts) {
+    this.url = opts.url; this.apiKey = opts.apiKey; this.channel = opts.channel;
+    this.onEvent = opts.onEvent || (() => {}); this.onStatus = opts.onStatus || (() => {});
+    this.ws = null; this.ref = 0; this.heartbeat = null; this.closed = false;
   }
+  start() {
+    this.closed = false;
+    const wsUrl = `${this.url.replace(/^http/, "ws")}/realtime/v1/websocket?apikey=${encodeURIComponent(this.apiKey)}&vsn=1.0.0`;
+    this.onStatus("connecting");
+    this.ws = new WebSocket(wsUrl);
+    this.ws.onopen = () => {
+      this.send({ topic: `realtime:${this.channel}`, event: "phx_join",
+        payload: { config: { broadcast: { ack: false, self: false } } }, ref: String(++this.ref) });
+      this.heartbeat = setInterval(() => {
+        this.send({ topic: "phoenix", event: "heartbeat", payload: {}, ref: String(++this.ref) });
+      }, 25000);
+      this.onStatus("connected");
+    };
+    this.ws.onmessage = (ev) => {
+      try {
+        const msg = JSON.parse(ev.data);
+        if (msg.event === "broadcast" && msg.payload) {
+          this.onEvent(msg.payload.event, msg.payload.payload || {});
+        }
+      } catch (e) {}
+    };
+    this.ws.onclose = () => {
+      clearInterval(this.heartbeat); this.onStatus("disconnected");
+      if (!this.closed) setTimeout(() => this.start(), 2000);
+    };
+    this.ws.onerror = () => this.onStatus("error");
+  }
+  send(obj) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(obj)); }
+  broadcast(event, payload) {
+    this.send({ topic: `realtime:${this.channel}`, event: "broadcast",
+      payload: { type: "broadcast", event, payload }, ref: String(++this.ref) });
+  }
+  stop() { this.closed = true; clearInterval(this.heartbeat); if (this.ws) this.ws.close(); }
+}
 
-  boot();
-})();
+const SUPABASE_URL = "https://ssmbjgffijxaawvofakz.supabase.co";
+const SUPABASE_ANON = "sb_publishable_H2yjchoqjJ9FvBMenM3J7g_EdDQo8eg";
+const CHANNEL = "remote-chrome-demo";
+
+const screen = document.getElementById("screen");
+const statusEl = document.getElementById("status");
+const urlInput = document.getElementById("url");
+const tabsEl = document.getElementById("tabs");
+const tabModal = document.getElementById("tabModal");
+const tabListEl = document.getElementById("tabList");
+const tabCountEl = document.getElementById("tabCount");
+
+let tabList = [];
+let activeTabId = null;
+
+const rt = new MiniRealtime({
+  url: SUPABASE_URL, apiKey: SUPABASE_ANON, channel: CHANNEL,
+  onEvent: (event, payload) => {
+    if (event === "frame" && payload.data) {
+      screen.src = payload.data;
+      if (payload.activeTabId) activeTabId = payload.activeTabId;
+      statusEl.textContent = (payload.title || "") + " — " + (payload.url || "");
+      if (document.activeElement !== urlInput && payload.url) urlInput.value = payload.url;
+      highlightActiveInStrip();
+    }
+    if (event === "tabs" && payload.list) {
+      tabList = payload.list;
+      renderTabs();
+      if (tabModal.classList.contains("open")) renderTabList();
+    }
+  },
+  onStatus: (s) => { if (s !== "connected") statusEl.textContent = "realtime: " + s; },
+});
+rt.start();
+
+function sendInput(payload) { rt.broadcast("input", payload); }
+
+function activeId() {
+  if (activeTabId) return activeTabId;
+  const a = tabList.find(t => t.active);
+  return a ? a.id : null;
+}
+
+function highlightActiveInStrip() {
+  const aid = activeId();
+  tabsEl.querySelectorAll(".tab").forEach(el => {
+    const isActive = String(el.dataset.id) === String(aid);
+    el.classList.toggle("active", isActive);
+    if (isActive) el.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+  });
+}
+
+function renderTabs() {
+  tabsEl.innerHTML = "";
+  tabList.forEach(t => {
+    const d = document.createElement("div");
+    d.className = "tab" + (t.id === activeId() ? " active" : "");
+    d.dataset.id = t.id;
+    d.onclick = (e) => {
+      if (e.target.classList.contains("t-x")) return;
+      sendInput({ type: "switchTab", id: t.id });
+    };
+
+    const img = document.createElement("img");
+    img.src = t.favicon || "";
+    img.onerror = () => (img.style.visibility = "hidden");
+
+    const title = document.createElement("span");
+    title.className = "t-title";
+    title.textContent = t.title || t.url;
+
+    const x = document.createElement("span");
+    x.className = "t-x";
+    x.textContent = "×";
+    x.onclick = (e) => { e.stopPropagation(); sendInput({ type: "closeTab", id: t.id }); };
+
+    d.appendChild(img); d.appendChild(title); d.appendChild(x);
+    tabsEl.appendChild(d);
+  });
+  highlightActiveInStrip();
+}
+
+function renderTabList() {
+  tabCountEl.textContent = "Daftar Tab (" + tabList.length + ")";
+  tabListEl.innerHTML = "";
+  tabList.forEach(t => {
+    const el = document.createElement("div");
+    el.className = "tab-item" + (t.id === activeId() ? " active" : "");
+    el.onclick = () => {
+      sendInput({ type: "switchTab", id: t.id });
+      tabModal.classList.remove("open");
+    };
+
+    const img = document.createElement("img");
+    img.src = t.favicon || "";
+    img.onerror = () => (img.style.visibility = "hidden");
+
+    const body = document.createElement("div");
+    body.className = "ti-body";
+    body.innerHTML = `<div class="ti-title"></div><div class="ti-url"></div>`;
+    body.querySelector(".ti-title").textContent = t.title || "(tanpa judul)";
+    body.querySelector(".ti-url").textContent = t.url || "";
+
+    const x = document.createElement("button");
+    x.className = "ti-x";
+    x.textContent = "×";
+    x.onclick = (e) => { e.stopPropagation(); sendInput({ type: "closeTab", id: t.id }); };
+
+    el.appendChild(img); el.appendChild(body); el.appendChild(x);
+    tabListEl.appendChild(el);
+  });
+}
+
+document.getElementById("btnTabs").onclick = () => {
+  renderTabList();
+  tabModal.classList.add("open");
+};
+document.getElementById("btnCloseTabs").onclick = () => tabModal.classList.remove("open");
+tabModal.onclick = (e) => { if (e.target === tabModal) tabModal.classList.remove("open"); };
+document.getElementById("btnNewTab").onclick = () => sendInput({ type: "newTab" });
+
+screen.addEventListener("click", (e) => {
+  if (!screen.naturalWidth) return;
+  const rect = screen.getBoundingClientRect();
+  const rx = (e.clientX - rect.left) / rect.width;
+  const ry = (e.clientY - rect.top) / rect.height;
+  if (rx < 0 || rx > 1 || ry < 0 || ry > 1) return;
+  sendInput({ type: "click", rx, ry });
+});
+
+let lastY = 0;
+screen.addEventListener("touchstart", (e) => { lastY = e.touches[0].clientY; }, { passive: true });
+screen.addEventListener("touchmove", (e) => {
+  e.preventDefault();
+  const y = e.touches[0].clientY;
+  const dy = (lastY - y) * 2;
+  if (Math.abs(dy) > 10) sendInput({ type: "scroll", rx: 0.5, ry: 0.5, dy: Math.round(dy) });
+  lastY = y;
+}, { passive: false });
+
+document.getElementById("go").onclick = () => {
+  const url = urlInput.value.trim();
+  if (url) sendInput({ type: "navigate", url });
+};
+document.getElementById("refresh").onclick = () => sendInput({ type: "reload" });
+document.getElementById("back").onclick = () => sendInput({ type: "back" });
+document.getElementById("forward").onclick = () => sendInput({ type: "forward" });
+document.getElementById("sendText").onclick = () => {
+  const t = document.getElementById("text").value;
+  if (t) { sendInput({ type: "type", text: t }); document.getElementById("text").value = ""; }
+};
+document.getElementById("enter").onclick = () => sendInput({ type: "key", key: "Enter", code: "Enter" });
+document.getElementById("esc").onclick = () => sendInput({ type: "key", key: "Escape", code: "Escape" });
 </script>
 </body>
 </html>
