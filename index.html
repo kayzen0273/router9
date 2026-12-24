@@ -104,12 +104,15 @@
   .mouse-controls button { flex: 1; min-width: 80px; padding: 12px; border-radius: 10px; border: 1px solid #232838; background: #1e2433; color: #e8eaed; font-size: 13px; font-weight: 700; cursor: pointer; }
   .mouse-controls button.left { background: #6ea8fe; color: #0b0d12; border-color: #6ea8fe; }
 
-  .extra-bar { display: flex; gap: 6px; padding: 8px; background: #12151d; border-top: 1px solid #232838; flex-wrap: wrap; }
+  .extra-bar { display: flex; gap: 6px; padding: 8px; background: #12151d; border-top: 1px solid #232838; flex-wrap: wrap; align-items: center; }
   .extra-bar button { flex: 1; min-width: 78px; padding: 10px; border-radius: 10px; border: 1px solid #232838; background: #1e2433; color: #e8eaed; font-size: 12px; font-weight: 700; cursor: pointer; }
   .extra-bar button.on { background: #ff3b30; color: #fff; border-color: #ff3b30; }
   .extra-bar button.img { background: #22c55e; color: #052e16; border-color: #22c55e; }
   .extra-bar button.music { background: #a855f7; color: #fff; border-color: #a855f7; }
   .extra-bar button.video { background: #f59e0b; color: #1c1300; border-color: #f59e0b; }
+  .extra-bar label { font-size: 12px; color: #8b93a1; display: flex; align-items: center; gap: 6px; }
+  .extra-bar input[type=range] { width: 80px; accent-color: #ff3b30; }
+  .extra-bar .wval { color: #c7cdd8; width: 22px; text-align: right; }
 
   .img-controls, .music-controls, .video-controls {
     display: none; gap: 8px; padding: 10px 8px; background: #12151d;
@@ -190,6 +193,11 @@
   <div class="extra-bar">
     <button id="btnDraw">Coret</button>
     <button id="btnClearDraw">Hapus Coretan</button>
+    <label>
+      Tebal
+      <input type="range" id="drawWidth" min="1" max="20" value="3">
+      <span class="wval" id="drawWidthVal">3</span>
+    </label>
     <button id="btnSendImg" class="img">Kirim Gambar</button>
     <button id="btnMusic" class="music">Putar Musik</button>
     <button id="btnVideo" class="video">Putar Video</button>
@@ -329,6 +337,7 @@ let mode = "touch";
 let cursor = { x: 640, y: 400 };
 let lastSentCursor = 0;
 let drawMode = false;
+let drawWidth = 3;
 let currentImgW = 0.5;
 let currentVideoW = 0.6;
 let rafResize = null;
@@ -670,6 +679,14 @@ document.getElementById("btnClearDraw").onclick = () => {
   ctx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
   sendInput({ type: "annotate", clear: true });
 };
+
+const drawWidthInput = document.getElementById("drawWidth");
+const drawWidthVal = document.getElementById("drawWidthVal");
+drawWidthInput.addEventListener("input", () => {
+  drawWidth = Number(drawWidthInput.value);
+  drawWidthVal.textContent = drawWidth;
+});
+
 function ptFromEvent(e) {
   const r = drawCanvas.getBoundingClientRect();
   const x = (e.clientX - r.left) / r.width;
@@ -685,12 +702,12 @@ drawCanvas.addEventListener("pointermove", (e) => {
   if (!drawMode || !drawing) return;
   const pt = ptFromEvent(e);
   if (lastPt) {
-    ctx.strokeStyle = "#ff3b30"; ctx.lineWidth = 3; ctx.lineCap = "round";
+    ctx.strokeStyle = "#ff3b30"; ctx.lineWidth = drawWidth; ctx.lineCap = "round";
     ctx.beginPath();
     ctx.moveTo(lastPt.x * drawCanvas.width, lastPt.y * drawCanvas.height);
     ctx.lineTo(pt.x * drawCanvas.width, pt.y * drawCanvas.height);
     ctx.stroke();
-    pendingSegments.push({ x1: lastPt.x, y1: lastPt.y, x2: pt.x, y2: pt.y, color: "#ff3b30", width: 3 });
+    pendingSegments.push({ x1: lastPt.x, y1: lastPt.y, x2: pt.x, y2: pt.y, color: "#ff3b30", width: drawWidth });
     scheduleFlush();
   }
   lastPt = pt;
